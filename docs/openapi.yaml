@@ -3665,6 +3665,91 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Delivery"
+        maintenance:
+          $ref: "#/components/schemas/MaintenanceStatus"
+    MaintenanceStatus:
+      type: object
+      description: Planned maintenance window configuration and the current in-memory window.
+      additionalProperties: false
+      required:
+        - enabled
+        - control_sources
+        - hold_sources
+        - max_seconds
+        - expiry_grace_seconds
+        - always_deliver
+        - window
+      properties:
+        enabled:
+          type: boolean
+        control_sources:
+          type: array
+          items:
+            type: string
+        hold_sources:
+          type: array
+          items:
+            type: string
+        max_seconds:
+          type: integer
+          minimum: 1
+        expiry_grace_seconds:
+          type: integer
+          minimum: 0
+        always_deliver:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [label, regex]
+            properties:
+              label:
+                type: string
+              regex:
+                type: string
+        window:
+          description: The open window, or null when none is open.
+          oneOf:
+            - type: "null"
+            - $ref: "#/components/schemas/MaintenanceWindow"
+    MaintenanceWindow:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - active
+        - opened_at
+        - expires_at
+        - expires_in_seconds
+        - held_total
+        - held_by_source
+        - still_firing
+      properties:
+        id:
+          type: string
+        active:
+          type: boolean
+          description: False once the expiry has passed but before the scheduler drops the window.
+        opened_at:
+          type: number
+          description: Unix epoch seconds.
+        expires_at:
+          type: number
+          description: Unix epoch seconds.
+        expires_in_seconds:
+          type: integer
+          minimum: 0
+        held_total:
+          type: integer
+          minimum: 0
+        held_by_source:
+          type: object
+          additionalProperties:
+            type: integer
+            minimum: 0
+        still_firing:
+          type: integer
+          minimum: 0
     DeliveryActivity:
       type: object
       additionalProperties: false

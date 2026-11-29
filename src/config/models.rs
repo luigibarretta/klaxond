@@ -138,6 +138,7 @@ pub struct RuntimeConfig {
     pub schedules: Vec<Schedule>,
     pub history: HistoryConfig,
     pub emergency: EmergencyConfig,
+    pub maintenance: super::MaintenanceConfig,
     pub tg_chat: String,
     pub smtp_host: String,
     pub smtp_port: u16,

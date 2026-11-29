@@ -11,13 +11,23 @@ pub(in crate::handlers) fn metrics_response(state: &AppState) -> Response<Body> 
     refresh_runtime_gauges(state);
     let mut lines = metric_preamble(uptime);
     let counters = lock_mutex(&state.metrics.counters, "metrics counters");
-    emit_metrics(&mut lines, "counter", &counters, &counter_help());
+    emit_metrics(
+        &mut lines,
+        "counter",
+        &counters,
+        &with_maintenance(counter_help()),
+    );
     let gauges = lock_mutex(&state.metrics.gauges, "metrics gauges");
     let gauge_values = gauges
         .iter()
         .map(|(key, value)| (key.clone(), *value as i64))
         .collect::<HashMap<_, _>>();
-    emit_metrics(&mut lines, "gauge", &gauge_values, &gauge_help());
+    emit_metrics(
+        &mut lines,
+        "gauge",
+        &gauge_values,
+        &with_maintenance(gauge_help()),
+    );
     Response::builder()
         .status(StatusCode::OK)
         .header(CONTENT_TYPE, "text/plain; version=0.0.4; charset=utf-8")
@@ -81,6 +91,7 @@ fn refresh_runtime_gauges(state: &AppState) {
             oldest_age,
         );
     }
+    crate::inhibition::maintenance::refresh_gauge(state);
     refresh_profile_gauges(state);
 }
 
@@ -195,6 +206,13 @@ fn counter_help() -> HashMap<&'static str, &'static str> {
             "Emergency profile selections by stable profile ID and explicit-force flag.",
         ),
     ])
+}
+
+fn with_maintenance(
+    mut help: HashMap<&'static str, &'static str>,
+) -> HashMap<&'static str, &'static str> {
+    help.extend(crate::inhibition::maintenance::METRIC_HELP);
+    help
 }
 
 fn gauge_help() -> HashMap<&'static str, &'static str> {

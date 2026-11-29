@@ -7,7 +7,8 @@
 //! deferral with the same key supersedes the older one. Pending items live in
 //! memory only, so a restart inside the window drops them.
 
-use super::{DeliveryCandidate, deliver_candidate};
+use super::dispatch::deliver_candidate;
+use super::pipeline::DeliveryCandidate;
 use crate::state::AppState;
 use serde_json::Value;
 use std::collections::HashMap;

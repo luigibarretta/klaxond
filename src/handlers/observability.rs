@@ -53,6 +53,7 @@ pub(super) async fn status_payload(state: &AppState) -> Value {
             "enabled_profiles": cfg.emergency.profiles.iter().filter(|profile| profile.enabled).count(),
             "fallback_profile": cfg.emergency.fallback_profile,
         },
+        "maintenance": crate::inhibition::maintenance::maintenance_status(state),
     })
 }
 

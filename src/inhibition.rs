@@ -7,6 +7,7 @@ use serde_json::json;
 use std::collections::HashMap;
 
 mod ack;
+pub mod maintenance;
 mod schedule;
 
 pub use self::ack::{

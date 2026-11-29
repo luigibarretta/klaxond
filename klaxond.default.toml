@@ -175,6 +175,18 @@ shelfmark = ""
 prowlarr = ""
 decypharr = ""
 
+# Planned maintenance windows, opened/closed by a control source with labels
+# (docs/application-event-contract.md). Omitted = these defaults.
+# [maintenance]
+# enabled = true
+# control_sources = ["blackstart"]
+# hold_sources = ["grafana", "uptime-kuma", "healthchecks", "blackstart"]
+# max_seconds = 21600
+# expiry_grace_seconds = 300
+# [[maintenance.always_deliver]]
+# label = "component"
+# regex = "^(security|security-monitoring)$"
+
 
 # ============================================================================
 # Inhibitions — in-memory safety net (Alertmanager owns the canonical layer).

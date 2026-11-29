@@ -19,6 +19,7 @@ mod scheduler;
 #[cfg(test)]
 mod tests;
 
+pub(crate) use identity::fingerprint as incident_fingerprint;
 pub use inhibition::reconcile_inhibited;
 pub use lifecycle::{
     acknowledge, active_stats, cancel, confirmation_page, confirmation_token_receipt, get, list,

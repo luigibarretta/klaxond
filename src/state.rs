@@ -53,6 +53,7 @@ pub struct AppState {
     pub suppressions: Arc<Mutex<Vec<Suppression>>>,
     pub ack_suppressions: Arc<Mutex<HashMap<String, f64>>>,
     pub active_mutes: Arc<Mutex<HashMap<String, f64>>>,
+    pub maintenance: Arc<Mutex<Option<crate::inhibition::maintenance::MaintenanceWindow>>>,
     pub rendered_images: Arc<Mutex<HashMap<String, RenderedImage>>>,
     pub metrics: Arc<Metrics>,
     pub dedup: Arc<AsyncMutex<DedupQueues>>,

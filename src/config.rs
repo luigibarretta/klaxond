@@ -9,6 +9,7 @@ mod dedup_config;
 mod defaults;
 mod emergency_policy;
 mod ingest;
+mod maintenance;
 mod models;
 mod ntfy_topics;
 mod paths;
@@ -37,6 +38,7 @@ pub use ingest::{
     environment_custom_ingest_secrets, environment_custom_ingest_sources, source_is_builtin,
     valid_ingest_source_slug,
 };
+pub use maintenance::{AlwaysDeliverMatcher, MaintenanceConfig};
 pub use models::{
     AuthConfig, AuthStepUpConfig, AuthToken, BasicAuthConfig, DedupSetting, DeliveryConfig,
     DeliveryPolicy, DeliveryRule, EmergencyConfig, EmergencyFallback, EmergencyProfile,

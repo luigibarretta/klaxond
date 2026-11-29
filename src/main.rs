@@ -97,6 +97,7 @@ fn spawn_scheduler(state: AppState) {
     tokio::spawn(async move {
         loop {
             klaxond::inhibition::scheduler_tick(&state);
+            klaxond::inhibition::maintenance::expiry_tick(&state).await;
             let now = std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
                 .unwrap_or_default()

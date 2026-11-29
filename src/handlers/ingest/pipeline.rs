@@ -251,6 +251,22 @@ pub(super) async fn maybe_buffer_dedup(
         .await
 }
 
+pub(super) async fn reconcile_inhibited_emergencies(state: &AppState, dry_run: bool, reason: &str) {
+    // A newly firing inhibition source may arrive after dependent emergencies
+    // have already been delivered. Reconcile them immediately: Alertmanager
+    // suppresses future target webhooks but does not send a synthetic resolved
+    // callback for the receipts Klaxond already owns.
+    if !dry_run && reason == "source" {
+        let closed = crate::emergency::reconcile_inhibited(state).await;
+        if closed > 0 {
+            tracing::info!(
+                closed,
+                "terminalized emergencies covered by inhibition source"
+            );
+        }
+    }
+}
+
 #[cfg(test)]
 #[path = "pipeline_tests.rs"]
 mod tests;

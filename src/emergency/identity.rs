@@ -2,7 +2,7 @@ use crate::parsers::Parts;
 use sha2::{Digest, Sha256};
 use std::collections::HashMap;
 
-pub(super) fn fingerprint(source: &str, parts: &Parts, labels: &HashMap<String, String>) -> String {
+pub(crate) fn fingerprint(source: &str, parts: &Parts, labels: &HashMap<String, String>) -> String {
     if let Some(incident_key) = labels
         .get("__klaxond_incident_key")
         .map(String::as_str)

@@ -13,14 +13,16 @@ use std::sync::atomic::Ordering;
 
 mod auth;
 mod deferral;
+mod dispatch;
+mod maintenance;
 mod pipeline;
 
 use self::auth::verify_ingest_auth;
 pub(super) use self::auth::{ingest_auth_payload, ingest_secret_for, update_ingest_auth};
 use self::pipeline::{
-    DeliveryCandidate, IngestRoute, delivery_candidate, dry_run_delivery_response,
-    dry_run_requested, ingest_route, ingest_route_error_response, maybe_buffer_dedup,
-    parse_ingest_payload, suppressed_ingest_response,
+    IngestRoute, delivery_candidate, dry_run_delivery_response, dry_run_requested, ingest_route,
+    ingest_route_error_response, parse_ingest_payload, reconcile_inhibited_emergencies,
+    suppressed_ingest_response,
 };
 
 pub(super) async fn ingest(
@@ -59,24 +61,25 @@ pub(super) async fn ingest(
         tracing::info!(source = %source, key = %key, "cancelled deferred notification");
     }
     let norm = normalize_labels(&source, &payload);
+    let event = maintenance::IngestEvent::new(&source, &route.severity, &norm, dry_run);
+    let digest = match maintenance::control(state, &event) {
+        Ok(digest) => digest,
+        Err(silent) => return silent,
+    };
     let (should_send, reason) = inhibition::apply_inhibition(state, &source, &norm, dry_run);
     if !should_send {
         return suppressed_ingest_response(state, &source, &route.severity, &norm, reason, dry_run);
     }
     reconcile_inhibited_emergencies(state, dry_run, &reason).await;
-    let delivery = delivery_candidate(state, &source, &route.severity, &payload, &norm);
+    let mut delivery = delivery_candidate(state, &source, &route.severity, &payload, &norm);
+    if let Some(held) = maintenance::hold(state, &event, &delivery).await {
+        return held;
+    }
+    maintenance::append_digest(&mut delivery, digest);
     if dry_run {
         return dry_run_delivery_response(state, &source, delivery, reason);
     }
-    if let Some(request) = deferral::defer_request(&payload) {
-        tracing::info!(source = %source, key = %request.key, seconds = request.seconds, "deferring notification");
-        deferral::schedule(state, source.clone(), delivery, request);
-        return text(StatusCode::ACCEPTED, "deferred (cancellable)");
-    }
-    if maybe_buffer_dedup(state, &source, &payload, &delivery).await {
-        return text(StatusCode::ACCEPTED, "buffered (dedup window)");
-    }
-    deliver_candidate(state, &source, delivery).await
+    dispatch::defer_buffer_or_deliver(state, &source, &payload, delivery).await
 }
 
 fn authenticated_source(
@@ -129,50 +132,6 @@ fn authenticated_source(
 struct IngestAuthError {
     status: StatusCode,
     message: &'static str,
-}
-
-async fn reconcile_inhibited_emergencies(state: &AppState, dry_run: bool, reason: &str) {
-    // A newly firing inhibition source may arrive after dependent emergencies
-    // have already been delivered. Reconcile them immediately: Alertmanager
-    // suppresses future target webhooks but does not send a synthetic resolved
-    // callback for the receipts Klaxond already owns.
-    if !dry_run && reason == "source" {
-        let closed = crate::emergency::reconcile_inhibited(state).await;
-        if closed > 0 {
-            tracing::info!(
-                closed,
-                "terminalized emergencies covered by inhibition source"
-            );
-        }
-    }
-}
-
-async fn deliver_candidate(
-    state: &AppState,
-    source: &str,
-    delivery: DeliveryCandidate,
-) -> Response<Body> {
-    let (ok, channel) = deliver(
-        state,
-        &delivery.severity,
-        delivery.parts,
-        delivery.with_cascade,
-        delivery.common_labels,
-        source,
-    )
-    .await;
-    if channel == "repeat-suppressed" {
-        text(StatusCode::OK, "suppressed duplicate (repeat cooldown)")
-    } else if channel == "emergency-coalesced" {
-        text(StatusCode::OK, "coalesced into active emergency receipt")
-    } else if ok {
-        text(StatusCode::OK, &format!("delivered via {channel}"))
-    } else {
-        text(
-            StatusCode::BAD_GATEWAY,
-            &format!("all channels failed ({channel})"),
-        )
-    }
 }
 
 struct ApiTestInput {

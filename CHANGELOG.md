@@ -1,5 +1,24 @@
 # Klaxond — CHANGELOG
 
+## Unreleased
+
+- Planned maintenance windows (notifications only). A control source
+  (`[maintenance].control_sources`, default `blackstart`) opens and closes one
+  in-memory window with the labels `klaxond_maintenance=open|close`,
+  `maintenance_id`, `maintenance_expires_at`, `klaxond_maintenance_silent` and
+  `maintenance_bypass` on an ordinary event. While it is active, events from
+  `hold_sources` (default `grafana`, `uptime-kuma`, `healthchecks`,
+  `blackstart`) are ledgered as `suppressed` by `maintenance-<id>` instead of
+  delivered, so they create no emergency, repeat or dedup batch; bypass-labelled
+  events and the `always_deliver` matchers (default `component` matching
+  `security|security-monitoring`) always pass. The `close` event is delivered
+  with a digest of what was held and what is still firing; a window that
+  expires without a close yields one warning with the same digest. Invalid
+  controls are ignored and the event is delivered (fail-open). New metrics
+  `klaxond_maintenance_window_active` and `klaxond_maintenance_held_total`,
+  and `maintenance` in `GET /api/status`. Existing configuration files need no
+  change (docs/application-event-contract.md).
+
 ## 0.25.0 — 2026-11-13
 
 - History schema migrations run through the shared `dual-db` runner 0.2.0
