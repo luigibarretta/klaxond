@@ -1,6 +1,6 @@
 # Klaxond — CHANGELOG
 
-## Unreleased
+## 0.26.0 — 2026-11-30
 
 - Planned maintenance windows (notifications only). A control source
   (`[maintenance].control_sources`, default `blackstart`) opens and closes one
@@ -18,6 +18,11 @@
   `klaxond_maintenance_window_active` and `klaxond_maintenance_held_total`,
   and `maintenance` in `GET /api/status`. Existing configuration files need no
   change (docs/application-event-contract.md).
+- Dependencies: `url` 2.5.9 (RUSTSEC-2026-0592) and `lettre` 0.11.24
+  (RUSTSEC-2026-0560..0565). `RUSTSEC-2026-0620` (`curve25519-dalek` 4.1.3
+  AVX-512 backend, nightly-only for this version) is accepted with a review
+  date: klaxond builds only with the pinned stable toolchain
+  (docs/security/rustsec-policy.md).
 
 ## 0.25.0 — 2026-11-13
 
