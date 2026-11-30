@@ -52,5 +52,25 @@ Exit path: remove the ignore once `jsonwebtoken` and `openidconnect` move to
 upgrades) and `webauthn-rs` follows, so `cargo audit` passes without it.
 Re-review immediately if klaxond ever adds server-side EC signing.
 
+### `RUSTSEC-2026-0620` / `curve25519-dalek` AVX-512 backend
+
+Status: ignored explicitly in the `audit-lockfiles` step (advisory published
+2026-11-29).
+
+Impact: the AVX-512 backend of `curve25519-dalek` can compute an incorrect
+scalar multiplication on an attacker-chosen point. For 4.0.0-4.1.3 that backend
+is selected only when the crate is compiled with a nightly compiler and the CPU
+has `avx512ifma`/`avx512vl`. Klaxond builds only with the pinned stable
+toolchain (`rust-toolchain.toml` 1.96.1, `rust:1.96` build image), so the
+serial/AVX2 backends are used. `curve25519-dalek` 4.1.3 arrives only through
+`ed25519-dalek` 2.2 from `jsonwebtoken` 10 and `openidconnect` 4 in
+`auth-modules`, for public-key signature verification; the advisory's worst
+case there is a valid signature being rejected.
+
+Exit path: remove the ignore once `jsonwebtoken`/`openidconnect` move to
+`curve25519-dalek` >= 5.1 and `auth-modules` follows. Re-review immediately if
+the build ever switches to a nightly toolchain or sets
+`curve25519_dalek_backend`.
+
 The same reasoning is applied in CoveyOS and StudioFlow
 (`docs/security/rustsec-policy.md` in each repository).
