@@ -64,7 +64,7 @@ pub(super) async fn ingest(
     let event = maintenance::IngestEvent::new(&source, &route.severity, &norm, dry_run);
     let digest = match maintenance::control(state, &event) {
         Ok(digest) => digest,
-        Err(silent) => return silent,
+        Err(silent) => return *silent,
     };
     let (should_send, reason) = inhibition::apply_inhibition(state, &source, &norm, dry_run);
     if !should_send {

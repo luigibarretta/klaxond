@@ -40,18 +40,18 @@ impl<'a> IngestEvent<'a> {
 pub(super) fn control(
     state: &AppState,
     event: &IngestEvent<'_>,
-) -> Result<Option<String>, Response<Body>> {
+) -> Result<Option<String>, Box<Response<Body>>> {
     match handle_control(state, event.source, event.labels, event.dry_run) {
         ControlOutcome::NotControl => Ok(None),
         ControlOutcome::Deliver { digest } => Ok(digest),
-        ControlOutcome::Silent => Err(suppressed_ingest_response(
+        ControlOutcome::Silent => Err(Box::new(suppressed_ingest_response(
             state,
             event.source,
             event.severity,
             event.labels,
             format!("inhibited-by-{CONTROL_SUPPRESSOR}"),
             event.dry_run,
-        )),
+        ))),
     }
 }
 
