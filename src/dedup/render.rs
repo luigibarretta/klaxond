@@ -70,7 +70,7 @@ pub(super) fn render_batch(
     }
 }
 
-fn source_label(source: &str) -> String {
+pub(super) fn source_label(source: &str) -> String {
     match source {
         "wud" => "WUD".to_string(),
         "shelfmark" => "Shelfmark".to_string(),

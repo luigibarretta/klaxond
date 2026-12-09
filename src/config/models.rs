@@ -139,6 +139,7 @@ pub struct RuntimeConfig {
     pub history: HistoryConfig,
     pub emergency: EmergencyConfig,
     pub maintenance: super::MaintenanceConfig,
+    pub resume: super::ResumeConfig,
     pub tg_chat: String,
     pub smtp_host: String,
     pub smtp_port: u16,

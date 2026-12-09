@@ -69,6 +69,7 @@ function renderSourceCard(source) {
           <select class="d-strategy">
             <option value="key" ${setting.strategy === "key" ? "selected" : ""}>${escapeHtml(tr("dedup.key_recommended"))}</option>
             <option value="time" ${setting.strategy === "time" ? "selected" : ""}>${escapeHtml(tr("dedup.time"))}</option>
+            <option value="burst" ${setting.strategy === "burst" ? "selected" : ""}>${escapeHtml(tr("dedup.burst"))}</option>
           </select>
         </label>
         <label>${escapeHtml(tr("dedup.grouping_window"))}

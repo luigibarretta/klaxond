@@ -37,6 +37,7 @@ pub(super) fn new(paths: Paths) -> Result<AppState> {
         ack_suppressions: Arc::new(Mutex::new(HashMap::new())),
         active_mutes: Arc::new(Mutex::new(HashMap::new())),
         maintenance: Arc::new(Mutex::new(None)),
+        resume: Arc::new(Mutex::new(Default::default())),
         rendered_images: Arc::new(Mutex::new(HashMap::new())),
         metrics: Arc::new(Metrics::default()),
         dedup: Arc::new(AsyncMutex::new(queues)),

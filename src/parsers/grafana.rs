@@ -8,6 +8,7 @@ use std::sync::LazyLock;
 
 mod actions;
 mod beszel;
+mod digest;
 mod enrich;
 
 use self::actions::{grafana_actions, grafana_render_target};
@@ -22,6 +23,9 @@ pub fn parse_grafana_payload(payload: &Value, severity: &str, cfg: &RuntimeConfi
     let normalized_status = json_get_str(payload, "status").trim().to_ascii_lowercase();
     let status = normalized_status.as_str().if_empty("firing");
     let common_labels = payload.get("commonLabels").and_then(|v| v.as_object());
+    if object_scalar_cow(common_labels, "delivery") == digest::MORNING_DIGEST {
+        return digest::morning_digest(payload, status, cfg);
+    }
     let common_annot = payload.get("commonAnnotations").and_then(|v| v.as_object());
     let alertname = grafana_alertname(common_labels);
     let component = object_scalar_cow(common_labels, "component").into_owned();
@@ -166,7 +170,7 @@ fn grafana_body(input: GrafanaBodyInput<'_>) -> String {
     }
     let affected = affected_hosts(input.payload, input.status);
     if affected.len() > 1 || (!affected.is_empty() && affected[0] != input.host) {
-        body_parts.push(format!("Affected: {}", affected.join(", ")));
+        body_parts.push(affected_line(&affected));
     }
     let mut body = if body_parts.is_empty() {
         "(no body)".to_string()
@@ -205,13 +209,28 @@ fn alert_summaries(payload: &Value, status: &str, limit: usize) -> (Vec<String>,
     (unique, omitted)
 }
 
+/// Hosts listed in the `Affected:` line of a grouped notification.
+const MAX_AFFECTED_LISTED: usize = 12;
+
+fn affected_line(affected: &[String]) -> String {
+    let shown = affected
+        .iter()
+        .take(MAX_AFFECTED_LISTED)
+        .cloned()
+        .collect::<Vec<_>>()
+        .join(", ");
+    match affected.len().saturating_sub(MAX_AFFECTED_LISTED) {
+        0 => format!("Affected: {shown}"),
+        more => format!("Affected: {shown} (+{more} more)"),
+    }
+}
+
 fn affected_hosts(payload: &Value, status: &str) -> Vec<String> {
     let mut affected = Vec::new();
     if let Some(alerts) = payload.get("alerts").and_then(|v| v.as_array()) {
         for alert in alerts
             .iter()
             .filter(|alert| alert_matches_status(alert, status))
-            .take(5)
         {
             if let Some(host) = alert_host(alert)
                 && !affected.contains(&host)

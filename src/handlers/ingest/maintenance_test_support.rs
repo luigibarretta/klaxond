@@ -24,7 +24,7 @@ pub(super) async fn setup() -> (TempDir, AppState, mpsc::UnboundedReceiver<Strin
     let state = AppState::new(paths).unwrap();
     let (base, requests) = fake_ntfy().await;
     let mut cfg = state.cfg();
-    let secrets = ["blackstart", "grafana", "uptime-kuma"]
+    let secrets = ["blackstart", "grafana", "uptime-kuma", "healthchecks"]
         .map(|s| (s.to_string(), toml::Value::String(TOKEN.into())));
     let mut ingest_table = toml::map::Map::new();
     ingest_table.insert(

@@ -16,6 +16,7 @@ mod paths;
 mod preflight;
 mod readers;
 mod render;
+mod resume;
 mod runtime;
 mod sidecars;
 #[cfg(test)]
@@ -50,6 +51,7 @@ pub use ntfy_topics::save_ntfy_topics;
 pub use paths::Paths;
 pub use preflight::validate_runtime_config;
 pub use render::save_render_config;
+pub use resume::ResumeConfig;
 pub use runtime::load_runtime_config;
 pub use sidecars::restore_sidecars_from_toml;
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");

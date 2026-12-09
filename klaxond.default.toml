@@ -187,6 +187,24 @@ decypharr = ""
 # label = "component"
 # regex = "^(security|security-monitoring)$"
 
+# Resume guard: a wall-clock gap between Klaxond's own heartbeats (freeze,
+# suspend or outage of its host) sends one "Homelab silent" summary, holds the
+# flapping sources for hold_seconds and closes with one digest. A warning/info
+# re-fire of a recovery held in that window is a continuation for
+# continuation_seconds. never_suppress also exempts alerts from every
+# match_all inhibition. Omitted = these defaults.
+# [resume_guard]
+# enabled = true
+# gap_seconds = 300
+# hold_seconds = 600
+# continuation_seconds = 7200
+# hold_sources = ["grafana", "healthchecks", "uptime-kuma"]
+# [[resume_guard.never_suppress]]
+# label = "component"
+# regex = "^(ups|nut|power|blackstart|zfs|smartctl|hardware|storage|storage-integrity|disk|encryption|security|security-monitoring)$"
+# (defaults also match maintenance_bypass=true, never_suppress=true and
+# UPS/NUT/Blackstart/ZFS/SMART/disk alert names)
+
 
 # ============================================================================
 # Inhibitions — in-memory safety net (Alertmanager owns the canonical layer).

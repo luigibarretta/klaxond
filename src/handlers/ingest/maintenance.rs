@@ -64,6 +64,17 @@ pub(super) async fn hold(
     event: &IngestEvent<'_>,
     delivery: &DeliveryCandidate,
 ) -> Option<Response<Body>> {
+    match maintenance_hold(state, event, delivery).await {
+        Some(held) => Some(held),
+        None => resume_hold(state, event, delivery).await,
+    }
+}
+
+async fn maintenance_hold(
+    state: &AppState,
+    event: &IngestEvent<'_>,
+    delivery: &DeliveryCandidate,
+) -> Option<Response<Body>> {
     let suppressor = hold_match(state, event.source, event.labels)?;
     if !event.dry_run {
         let identity = crate::emergency::incident_fingerprint(
@@ -105,6 +116,71 @@ pub(super) async fn hold(
     ))
 }
 
+/// Resume guard: after a detected freeze/outage of Klaxond, flapping events
+/// are held for a bounded window (ledgered as `resume-<id>`), and a
+/// non-critical re-fire of a recovery held in that window is suppressed as a
+/// continuation. Held recoveries still reconcile emergency receipts.
+async fn resume_hold(
+    state: &AppState,
+    event: &IngestEvent<'_>,
+    delivery: &DeliveryCandidate,
+) -> Option<Response<Body>> {
+    use crate::inhibition::resume::{HeldItem, ResumeDecision, hold_decision_for, record_held};
+    if event.dry_run {
+        return None;
+    }
+    let identity = crate::emergency::incident_fingerprint(
+        event.source,
+        &delivery.parts,
+        &delivery.common_labels,
+    );
+    let suppressor = match hold_decision_for(
+        state,
+        event.source,
+        &delivery.severity,
+        &identity,
+        &delivery.common_labels,
+    ) {
+        ResumeDecision::Deliver => return None,
+        ResumeDecision::Continuation(suppressor) => {
+            state.metric_inc(
+                crate::inhibition::resume::HELD_COUNTER,
+                &[("source", event.source), ("kind", "continuation")],
+                1,
+            );
+            suppressor
+        }
+        ResumeDecision::Held(suppressor) => {
+            let resolved = delivery.severity == "resolved";
+            let item = HeldItem {
+                identity,
+                title: delivery.parts.title.clone(),
+                severity: delivery.severity.clone(),
+            };
+            record_held(state, event.source, item, resolved);
+            if resolved {
+                crate::emergency::prepare(
+                    state,
+                    "resolved",
+                    &delivery.parts,
+                    &delivery.common_labels,
+                    event.source,
+                )
+                .await;
+            }
+            suppressor
+        }
+    };
+    Some(suppressed_ingest_response(
+        state,
+        event.source,
+        event.severity,
+        event.labels,
+        format!("inhibited-by-{suppressor}"),
+        event.dry_run,
+    ))
+}
+
 /// Appends the window digest to the body of the closing event.
 pub(super) fn append_digest(delivery: &mut DeliveryCandidate, digest: Option<String>) {
     if let Some(digest) = digest {
@@ -116,6 +192,12 @@ pub(super) fn append_digest(delivery: &mut DeliveryCandidate, digest: Option<Str
     }
 }
 
+#[cfg(test)]
+#[path = "resume_replay_fixture.rs"]
+mod resume_replay_fixture;
+#[cfg(test)]
+#[path = "resume_replay_tests.rs"]
+mod resume_replay_tests;
 #[cfg(test)]
 #[path = "maintenance_test_support.rs"]
 mod test_support;

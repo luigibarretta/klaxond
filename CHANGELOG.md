@@ -1,5 +1,35 @@
 # Klaxond — CHANGELOG
 
+## 0.27.0 — 2026-12-09
+
+- Resume guard (`[resume_guard]`, enabled by default). Klaxond beats every 15 s
+  and persists the beat to `resume-heartbeat` next to the dedup config once a
+  minute. A wall-clock gap of at least `gap_seconds` (300) between beats, or
+  since the persisted beat at start-up, means its host was frozen, suspended or
+  offline: Klaxond sends one "Homelab silent for <duration>" summary
+  (`emergency=false`; critical from a 30-minute gap), holds events from
+  `hold_sources` (`grafana`, `healthchecks`, `uptime-kuma`) for `hold_seconds`
+  (600) as `suppressed_by=resume-<id>`, and closes the window with one digest
+  of what is still firing and what reported recovery. The ingest path checks
+  the heartbeat first, so the first event after a resume is already held. A
+  warning/info re-fire of a recovery held in the window is suppressed as
+  `resume-continuation` for `continuation_seconds` (7200): Alertmanager
+  expires alerts whose `EndsAt` passed during a freeze and re-sends them as
+  new. Held recoveries still close emergency receipts. Metrics
+  `klaxond_resume_hold_active`, `klaxond_resume_gaps_total`,
+  `klaxond_resume_last_gap_seconds`, `klaxond_resume_held_total`.
+- `never_suppress` matchers (power/UPS/NUT, Blackstart, storage/ZFS/SMART/disk,
+  encryption, security, `maintenance_bypass=true`, `never_suppress=true`) are
+  never held by the resume guard and never muted by a `match_all` inhibition
+  such as `cluster-wide-restart`.
+- Grouping strategy `burst` (noise control): the first event of a quiet period
+  is delivered at once, every further event of the source inside `window_s`
+  is listed in one follow-up message with `emergency=false`; queued
+  recoveries close receipts immediately.
+- Grafana/Alertmanager rendering: a group labelled `delivery=morning-digest`
+  is rendered as one "Morning digest" list; the `Affected:` line of grouped
+  alerts lists up to 12 hosts plus a count instead of silently stopping at 5.
+
 ## 0.26.0 — 2026-11-30
 
 - Planned maintenance windows (notifications only). A control source

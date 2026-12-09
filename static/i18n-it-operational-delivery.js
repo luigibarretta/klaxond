@@ -8,6 +8,7 @@ export const IT_OPERATIONAL_DELIVERY_MESSAGES = {
   "dedup.strategy": "Strategia",
   "dedup.key_recommended": "key (consigliata)",
   "dedup.time": "tempo",
+  "dedup.burst": "primo subito, resto raggruppato",
   "dedup.grouping_window": "Finestra di raccolta",
   "dedup.repeat_window": "Cooldown dopo una consegna riuscita",
   "dedup.override_critical": "Raggruppa anche le notifiche critical",

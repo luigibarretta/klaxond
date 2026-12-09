@@ -212,6 +212,7 @@ fn with_maintenance(
     mut help: HashMap<&'static str, &'static str>,
 ) -> HashMap<&'static str, &'static str> {
     help.extend(crate::inhibition::maintenance::METRIC_HELP);
+    help.extend(crate::inhibition::resume::METRIC_HELP);
     help
 }
 

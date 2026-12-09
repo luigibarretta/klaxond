@@ -122,7 +122,7 @@ impl DedupSettingPatch {
             setting.window_s = window_s.clamp(5, 3600);
         }
         if let Some(strategy) = self.strategy.as_deref()
-            && matches!(strategy, "none" | "time" | "key")
+            && matches!(strategy, "none" | "time" | "key" | "burst")
         {
             setting.strategy = strategy.to_string();
         }

@@ -12,6 +12,7 @@ struct RoutingRuntime {
     history: HistoryConfig,
     emergency: EmergencyConfig,
     maintenance: super::MaintenanceConfig,
+    resume: super::ResumeConfig,
 }
 
 struct ChannelRuntime {
@@ -91,6 +92,7 @@ fn load_routing(paths: &Paths, toml: &toml::Value) -> Result<RoutingRuntime> {
         history: read_history(toml, paths),
         emergency: read_emergency(toml)?,
         maintenance: super::maintenance::read_maintenance(toml)?,
+        resume: super::resume::read_resume(toml)?,
     })
 }
 
@@ -193,6 +195,7 @@ fn assemble(
         history: routing.history,
         emergency: routing.emergency,
         maintenance: routing.maintenance,
+        resume: routing.resume,
         tg_chat: String::new(),
         smtp_host: String::new(),
         smtp_port: channels.smtp_port,

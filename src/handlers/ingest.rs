@@ -54,6 +54,8 @@ pub(super) async fn ingest(
         }
     };
     let dry_run = dry_run_requested(&route.qs, &payload);
+    // A freeze/outage of Klaxond is detected before any decision (resume guard).
+    inhibition::resume::announce_if_opened(state, inhibition::resume::observe(state));
     if !dry_run
         && let Some(key) = deferral::cancel_key(&payload)
         && deferral::cancel(&source, key)

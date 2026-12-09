@@ -32,6 +32,7 @@ async fn main() -> Result<()> {
     klaxond::dedup::restore_pending(&state).await;
     spawn_scheduler(state.clone());
     spawn_emergency_scheduler(state.clone());
+    spawn_resume_watch(state.clone());
     spawn_shutdown_flush(state.clone());
     klaxond::auth::spawn_oidc_provider_refresh(state.clone());
 
@@ -81,6 +82,19 @@ fn app_router(state: AppState) -> Result<Router> {
 fn spawn_outbound_target_check(state: AppState) {
     tokio::spawn(async move {
         klaxond::outbound::check_configured_targets(&state).await;
+    });
+}
+
+/// Heartbeat of the resume guard. Its own short loop, independent of the
+/// minute scheduler whose deliveries can take a while: a beat older than the
+/// configured gap means Klaxond was frozen, suspended or offline.
+fn spawn_resume_watch(state: AppState) {
+    klaxond::inhibition::resume::restore_heartbeat(&state);
+    tokio::spawn(async move {
+        loop {
+            klaxond::inhibition::resume::tick(&state).await;
+            tokio::time::sleep(std::time::Duration::from_secs(15)).await;
+        }
     });
 }
 

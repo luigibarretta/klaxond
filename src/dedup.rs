@@ -1,3 +1,4 @@
+mod burst;
 mod key;
 mod persistence;
 mod render;
@@ -28,6 +29,12 @@ pub struct SubmitInput {
 
 pub async fn submit(state: &AppState, input: SubmitInput) -> bool {
     let cfg = state.cfg();
+    let Some(setting) = cfg.dedup.get(&input.source) else {
+        return false;
+    };
+    if setting.enabled && setting.strategy == burst::STRATEGY {
+        return burst::submit(state, setting, input).await;
+    }
     let source = input.source;
     let severity = input.severity;
     // Recoveries are control signals: delaying or coalescing one can leave an
@@ -35,9 +42,6 @@ pub async fn submit(state: &AppState, input: SubmitInput) -> bool {
     if severity.eq_ignore_ascii_case("resolved") {
         return false;
     }
-    let Some(setting) = cfg.dedup.get(&source) else {
-        return false;
-    };
     if !setting.enabled || setting.strategy == "none" {
         return false;
     }
@@ -119,6 +123,14 @@ pub async fn flush_all(state: &AppState) {
 }
 
 pub async fn flush_source(state: &AppState, source: &str) {
+    let is_burst = state.with_cfg(|cfg| {
+        cfg.dedup
+            .get(source)
+            .is_some_and(|s| s.strategy == burst::STRATEGY)
+    });
+    if is_burst {
+        return burst::flush(state, source).await;
+    }
     let items = {
         let mut d = state.dedup.lock().await;
         d.timer_active.insert(source.to_string(), false);

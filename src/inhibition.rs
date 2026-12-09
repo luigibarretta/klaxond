@@ -8,6 +8,7 @@ use std::collections::HashMap;
 
 mod ack;
 pub mod maintenance;
+pub mod resume;
 mod schedule;
 
 pub use self::ack::{
@@ -87,6 +88,12 @@ pub fn is_suppressed(
                 continue;
             }
             if rule.match_all {
+                // A broad inhibition (cluster-wide restart) must never hide
+                // power, Blackstart or storage alerts: they are the real
+                // incident when the whole cluster is in trouble.
+                if cfg.resume.never_suppress_matches(labels) {
+                    continue;
+                }
                 return Some(rule.source.clone());
             }
             if let Some(match_by) = &rule.match_by {
