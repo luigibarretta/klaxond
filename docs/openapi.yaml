@@ -3284,7 +3284,7 @@ components:
           maximum: 3600
         strategy:
           type: string
-          enum: [none, time, key]
+          enum: [none, time, key, burst]
         override_critical:
           type: boolean
         repeat_suppression_enabled:
