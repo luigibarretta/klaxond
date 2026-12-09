@@ -26,6 +26,7 @@
   is delivered at once, every further event of the source inside `window_s`
   is listed in one follow-up message with `emergency=false`; queued
   recoveries close receipts immediately.
+- Dependencies: `serde_json` 1.0.157 (RUSTSEC-2026-0649, -0650, -0659).
 - Grafana/Alertmanager rendering: a group labelled `delivery=morning-digest`
   is rendered as one "Morning digest" list; the `Affected:` line of grouped
   alerts lists up to 12 hosts plus a count instead of silently stopping at 5.
