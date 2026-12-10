@@ -2,6 +2,7 @@
 
 ## 0.27.1 — 2026-12-10
 
+- Dependencies: `lettre` 0.11.26 (RUSTSEC-2026-0665..0669).
 - Resume guard: criticals are no longer held. During the hold every
   `severity=critical` event is delivered immediately with its normal
   emergency ACK/retry, and the recovery of a critical delivered in the window
