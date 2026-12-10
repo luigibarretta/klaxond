@@ -9,6 +9,7 @@ fn item(identity: &str, severity: &str) -> HeldItem {
         identity: identity.into(),
         title: format!("title {identity}"),
         severity: severity.into(),
+        replay: None,
     }
 }
 
@@ -108,7 +109,8 @@ fn window_holds_flapping_sources_but_never_protected_alerts() {
     assert_eq!(held, Some(format!("resume-{id}")));
     let title = "Blackstart local UPS evidence is stale or unknown";
     let ups = labels(&[("component", "blackstart"), ("alertname", title)]);
-    assert!(!held_at(&mut s, &cfg, "grafana", &ups, r + 5.0));
+    let ups_warning = decide(&mut s, &cfg, ("grafana", "warning", "ups"), &ups, r + 5.0);
+    assert_eq!(ups_warning, None, "never-suppress passes at any severity");
     // Sources outside hold_sources (Blackstart itself, PVE, WUD) pass.
     assert!(!held_at(&mut s, &cfg, "blackstart", &plain, r + 5.0));
     assert!(!held_at(&mut s, &cfg, "pve", &plain, r + 5.0));
@@ -202,9 +204,40 @@ fn messages_name_the_gap_and_the_still_firing_items() {
     window.record("grafana", item("renovate", "resolved"), true);
     let closed = state.take_expired(&cfg, T0 + 99_999.0).unwrap();
     let (severity, digest) = super::digest::closing(&closed, 7_200, |s| s.to_string());
-    assert_eq!(severity, "critical");
+    assert_eq!(severity, "warning");
     assert_eq!(digest.title, "Resume hold ended: 2 held, 1 still firing");
     assert!(digest.body.contains("• title hc"));
     assert!(digest.body.contains("unconfirmed (1)"));
     assert_eq!(super::digest::duration(65.0), "1m 5s");
+}
+
+#[test]
+fn criticals_pass_during_the_hold_except_deadman_downs() {
+    let cfg = ResumeConfig::default();
+    let mut s = ResumeState::default();
+    s.observe(&cfg, T0);
+    let r = T0 + 10_000.0;
+    s.observe(&cfg, r);
+    let plain = labels(&[("alertname", "Vector log collector down")]);
+    let vector = ("grafana", "critical", "vector");
+    assert_eq!(decide(&mut s, &cfg, vector, &plain, r + 5.0), None);
+    // Its recovery inside the window passes too, exactly once.
+    let recovered = ("grafana", "resolved", "vector");
+    assert_eq!(decide(&mut s, &cfg, recovered, &plain, r + 60.0), None);
+    assert!(decide(&mut s, &cfg, recovered, &plain, r + 61.0).is_some());
+    // A recovery of something the operator never saw in the window is held.
+    assert!(
+        decide(
+            &mut s,
+            &cfg,
+            ("grafana", "resolved", "renovate"),
+            &plain,
+            r + 5.0
+        )
+        .is_some()
+    );
+    for source in ["healthchecks", "uptime-kuma"] {
+        assert!(held_at(&mut s, &cfg, source, &plain, r + 5.0), "{source}");
+    }
+    assert!(decide(&mut s, &cfg, ("grafana", "warning", "w"), &plain, r + 5.0).is_some());
 }

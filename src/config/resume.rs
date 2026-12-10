@@ -25,6 +25,10 @@ pub struct ResumeConfig {
     /// non-critical re-fire inside this period is a continuation, not news.
     pub continuation_seconds: u64,
     pub hold_sources: Vec<String>,
+    /// Sources whose criticals are still held (deadman/probe DOWNs flap after
+    /// a freeze); still firing at the end of the hold, they are re-delivered
+    /// as normal criticals. Every other critical passes immediately.
+    pub hold_critical_sources: Vec<String>,
     pub never_suppress: Vec<AlwaysDeliverMatcher>,
 }
 
@@ -36,6 +40,7 @@ struct RawResume {
     hold_seconds: u64,
     continuation_seconds: u64,
     hold_sources: Vec<String>,
+    hold_critical_sources: Vec<String>,
     never_suppress: Vec<RawMatcher>,
 }
 
@@ -63,6 +68,7 @@ impl Default for RawResume {
             hold_sources: ["grafana", "healthchecks", "uptime-kuma"]
                 .map(String::from)
                 .to_vec(),
+            hold_critical_sources: ["healthchecks", "uptime-kuma"].map(String::from).to_vec(),
             never_suppress: vec![
                 matcher(
                     "component",
@@ -88,6 +94,11 @@ impl Default for ResumeConfig {
 impl ResumeConfig {
     pub fn is_hold_source(&self, source: &str) -> bool {
         self.hold_sources.iter().any(|s| s == source)
+    }
+
+    /// True when a critical from `source` is held (and replayed at the end).
+    pub fn holds_critical_from(&self, source: &str) -> bool {
+        self.hold_critical_sources.iter().any(|s| s == source)
     }
 
     /// True when the labels name a power, Blackstart, storage or explicitly
@@ -145,6 +156,7 @@ fn compile(raw: RawResume) -> Result<ResumeConfig> {
         hold_seconds: raw.hold_seconds,
         continuation_seconds: raw.continuation_seconds,
         hold_sources: raw.hold_sources,
+        hold_critical_sources: raw.hold_critical_sources,
         never_suppress,
     })
 }

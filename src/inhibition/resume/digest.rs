@@ -76,8 +76,10 @@ pub(super) fn summary(
     let body = format!(
         "Klaxond saw no time pass from {} to {}: its host was frozen, suspended or offline, \
          so nothing could be notified in that interval.\n\
-         Flapping notifications from {} are held until {} and then summarised in one digest. \
-         Power/UPS/NUT, Blackstart, storage/ZFS/disk and security alerts are delivered immediately.",
+         Warning/info notifications from {} are held until {} and then summarised in one digest; \
+         criticals are delivered immediately, except Healthchecks/Uptime Kuma DOWNs, which are \
+         re-sent as normal alerts if still down when the hold ends. Power/UPS/NUT, Blackstart, \
+         storage/ZFS/disk and security alerts are never held.",
         local_time(opened.gap_start),
         local_time(opened.gap_end),
         hold_sources.join(", "),
@@ -129,9 +131,9 @@ pub(super) fn closing(
     continuation_seconds: u64,
     priority: impl Fn(&str) -> String,
 ) -> (String, Parts) {
-    let severity = if window.firing.iter().any(|i| i.severity == "critical") {
-        "critical"
-    } else if window.firing.is_empty() {
+    // Held criticals still firing are re-sent on their own right after this
+    // digest, with their normal ACK: the digest itself never escalates.
+    let severity = if window.firing.is_empty() {
         "info"
     } else {
         "warning"
@@ -145,6 +147,12 @@ pub(super) fn closing(
             window.firing.len(),
             listed(&window.firing)
         ));
+        let replayed = window.firing.iter().filter(|i| i.replay.is_some()).count();
+        if replayed > 0 {
+            sections.push(format!(
+                "{replayed} held critical(s) still down are re-sent now as normal alerts."
+            ));
+        }
     }
     if !window.recovered.is_empty() {
         sections.push(format!(

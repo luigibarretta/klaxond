@@ -116,6 +116,27 @@ pub async fn tick(state: &AppState) {
     if !ok {
         tracing::error!(channel = %channel, "resume hold digest was not delivered");
     }
+    replay_still_firing(state, &window).await;
+}
+
+/// Held criticals still firing when the hold ends (a Healthchecks check
+/// still DOWN) are delivered as normal alerts, with their emergency receipt.
+async fn replay_still_firing(state: &AppState, window: &super::ResumeWindow) {
+    for replay in window.firing.iter().filter_map(|item| item.replay.clone()) {
+        let source = replay.source.clone();
+        let (ok, channel) = crate::delivery::deliver(
+            state,
+            "critical",
+            replay.parts,
+            replay.with_cascade,
+            replay.labels,
+            &source,
+        )
+        .await;
+        if !ok {
+            tracing::error!(source = %source, channel = %channel, "held critical replay failed");
+        }
+    }
 }
 
 /// Outcome of the resume rule for one event.

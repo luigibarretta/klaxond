@@ -199,6 +199,9 @@ decypharr = ""
 # hold_seconds = 600
 # continuation_seconds = 7200
 # hold_sources = ["grafana", "healthchecks", "uptime-kuma"]
+# Criticals pass immediately except from these sources (replayed if still
+# firing when the hold ends).
+# hold_critical_sources = ["healthchecks", "uptime-kuma"]
 # [[resume_guard.never_suppress]]
 # label = "component"
 # regex = "^(ups|nut|power|blackstart|zfs|smartctl|hardware|storage|storage-integrity|disk|encryption|security|security-monitoring)$"

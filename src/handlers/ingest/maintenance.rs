@@ -125,7 +125,7 @@ async fn resume_hold(
     event: &IngestEvent<'_>,
     delivery: &DeliveryCandidate,
 ) -> Option<Response<Body>> {
-    use crate::inhibition::resume::{HeldItem, ResumeDecision, hold_decision_for, record_held};
+    use crate::inhibition::resume::{ResumeDecision, hold_decision_for};
     if event.dry_run {
         return None;
     }
@@ -151,23 +151,7 @@ async fn resume_hold(
             suppressor
         }
         ResumeDecision::Held(suppressor) => {
-            let resolved = delivery.severity == "resolved";
-            let item = HeldItem {
-                identity,
-                title: delivery.parts.title.clone(),
-                severity: delivery.severity.clone(),
-            };
-            record_held(state, event.source, item, resolved);
-            if resolved {
-                crate::emergency::prepare(
-                    state,
-                    "resolved",
-                    &delivery.parts,
-                    &delivery.common_labels,
-                    event.source,
-                )
-                .await;
-            }
+            record_resume_held(state, event.source, identity, delivery).await;
             suppressor
         }
     };
@@ -179,6 +163,42 @@ async fn resume_hold(
         format!("inhibited-by-{suppressor}"),
         event.dry_run,
     ))
+}
+
+/// Records a held event in the window. A held critical keeps what is needed
+/// to re-deliver it if still firing when the hold ends; a held recovery
+/// still reconciles emergency receipts.
+async fn record_resume_held(
+    state: &AppState,
+    source: &str,
+    identity: String,
+    delivery: &DeliveryCandidate,
+) {
+    use crate::inhibition::resume::{HeldItem, Replay, record_held};
+    let resolved = delivery.severity == "resolved";
+    let replay = (delivery.severity == "critical").then(|| Replay {
+        source: source.to_string(),
+        parts: delivery.parts.clone(),
+        labels: delivery.common_labels.clone(),
+        with_cascade: delivery.with_cascade,
+    });
+    let item = HeldItem {
+        identity,
+        title: delivery.parts.title.clone(),
+        severity: delivery.severity.clone(),
+        replay,
+    };
+    record_held(state, source, item, resolved);
+    if resolved {
+        crate::emergency::prepare(
+            state,
+            "resolved",
+            &delivery.parts,
+            &delivery.common_labels,
+            source,
+        )
+        .await;
+    }
 }
 
 /// Appends the window digest to the body of the closing event.

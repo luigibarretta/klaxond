@@ -21,6 +21,8 @@ use serde_json::{Value, json};
 
 const GAP_SECONDS: f64 = 12_669.0;
 const HOLD_SECONDS: u32 = 600;
+/// 66 pushes in the ledger; the expected bound after the fix.
+const EXPECTED_MAX_PUSHES: usize = 30;
 
 fn grafana_payload(
     status: &str,
@@ -136,7 +138,7 @@ async fn wait_for_summary(state: &crate::state::AppState) {
 }
 
 #[tokio::test]
-async fn the_2026_12_09_burst_becomes_a_summary_two_criticals_and_one_digest() {
+async fn the_2026_12_09_burst_holds_flaps_and_passes_criticals() {
     let (_tmp, state, _ntfy) = setup().await;
     let now = now_epoch();
     let opened = {
@@ -174,18 +176,26 @@ async fn the_2026_12_09_burst_becomes_a_summary_two_criticals_and_one_digest() {
         println!("  [{severity}] {title}");
     }
     let titles = pushes.iter().map(|(_, t)| t.as_str()).collect::<Vec<_>>();
+    let digest = titles
+        .iter()
+        .position(|t| t.starts_with("Resume hold ended"))
+        .expect("one closing digest");
+    let before = &titles[..digest];
+    // Grafana criticals are immediate; no deadman DOWN reaches the phone
+    // during the hold.
     assert!(
-        titles
+        before
             .iter()
             .any(|t| t.contains("Blackstart local UPS evidence"))
     );
-    assert!(titles.iter().any(|t| t.starts_with("Resume hold ended")));
-    assert!(
-        !titles.iter().any(|t| t.contains("HC DOWN: semaphore-")),
-        "{titles:?}"
-    );
-    // 66 pushes before; the burst now fits in a handful of messages.
-    assert!(pushes.len() < 15, "{titles:?}");
+    assert!(!before.iter().any(|t| t.contains("HC DOWN")), "{titles:?}");
+    // Checks still DOWN when the hold ends are re-sent as normal criticals.
+    let replayed = pushes[digest + 1..]
+        .iter()
+        .filter(|(sev, t)| sev == "critical" && t.contains("HC DOWN"))
+        .count();
+    assert!(replayed > 0, "{titles:?}");
+    assert!(pushes.len() <= EXPECTED_MAX_PUSHES, "{titles:?}");
 }
 
 #[tokio::test]

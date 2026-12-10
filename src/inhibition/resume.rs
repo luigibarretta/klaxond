@@ -14,7 +14,7 @@
 //! Blackstart, storage) always pass.
 
 use crate::config::ResumeConfig;
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 mod digest;
 mod runtime;
@@ -43,6 +43,17 @@ pub struct HeldItem {
     pub identity: String,
     pub title: String,
     pub severity: String,
+    /// A held critical, re-delivered as a normal alert (with its emergency
+    /// receipt) when it is still firing at the end of the hold.
+    pub replay: Option<Replay>,
+}
+
+#[derive(Clone, Debug)]
+pub struct Replay {
+    pub source: String,
+    pub parts: crate::parsers::Parts,
+    pub labels: HashMap<String, String>,
+    pub with_cascade: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -55,6 +66,8 @@ pub struct ResumeWindow {
     /// Held recoveries that did not cancel a firing held in the same window.
     pub recovered: Vec<HeldItem>,
     pub untracked: u64,
+    /// Identities of criticals delivered during the window.
+    delivered_critical: HashSet<String>,
 }
 
 impl ResumeWindow {
@@ -66,7 +79,26 @@ impl ResumeWindow {
             firing: Vec::new(),
             recovered: Vec::new(),
             untracked: 0,
+            delivered_critical: HashSet::new(),
         }
+    }
+
+    /// Criticals pass immediately with their normal ACK/retry, except the
+    /// deadman/probe DOWNs that a freeze makes flap (replayed at the end).
+    /// The recovery of a critical delivered in the window passes too.
+    fn decide(&mut self, cfg: &ResumeConfig, input: &HoldInput<'_>) -> Option<String> {
+        let passes = match input.severity {
+            "critical" => !cfg.holds_critical_from(input.source),
+            "resolved" => self.delivered_critical.remove(input.identity),
+            _ => false,
+        };
+        if !passes {
+            return Some(self.suppressor());
+        }
+        if input.severity == "critical" && self.delivered_critical.len() < MAX_TRACKED {
+            self.delivered_critical.insert(input.identity.to_string());
+        }
+        None
     }
 
     pub fn suppressor(&self) -> String {
@@ -156,8 +188,8 @@ impl ResumeState {
         if cfg.never_suppress_matches(input.labels) {
             return None;
         }
-        if let Some(window) = self.window.as_ref().filter(|w| now < w.opened.hold_until) {
-            return Some(window.suppressor());
+        if let Some(window) = self.window.as_mut().filter(|w| now < w.opened.hold_until) {
+            return window.decide(cfg, input);
         }
         self.continuations.retain(|_, expiry| *expiry > now);
         let non_critical = matches!(input.severity, "warning" | "info");

@@ -1,5 +1,16 @@
 # Klaxond — CHANGELOG
 
+## 0.27.1 — 2026-12-10
+
+- Resume guard: criticals are no longer held. During the hold every
+  `severity=critical` event is delivered immediately with its normal
+  emergency ACK/retry, and the recovery of a critical delivered in the window
+  passes too. The exception is `hold_critical_sources` (default
+  `healthchecks`, `uptime-kuma`): deadman/probe DOWNs that a freeze makes
+  flap stay held, and those still DOWN when the hold ends are re-delivered
+  as normal criticals (with emergency receipts) right after the digest. The
+  digest itself is warning (or info) and never escalates.
+
 ## 0.27.0 — 2026-12-09
 
 - Resume guard (`[resume_guard]`, enabled by default). Klaxond beats every 15 s
